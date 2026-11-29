@@ -4,7 +4,7 @@ import com.preciazo.platform.merchant.application.internal.MerchantManagementSer
 import com.preciazo.platform.merchant.infrastructure.persistence.jpa.entities.MerchantInventoryEntity;
 import com.preciazo.platform.merchant.infrastructure.persistence.jpa.entities.MerchantPromotionEntity;
 import com.preciazo.platform.merchant.infrastructure.persistence.jpa.entities.MerchantStoreEntity;
-import com.preciazo.platform.shared.interfaces.rest.security.AuthenticatedPrincipal;
+import com.preciazo.platform.iam.interfaces.rest.security.MerchantPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -65,52 +65,52 @@ public class MerchantController {
     @GetMapping("/store")
     @Operation(summary = "Get merchant store profile", description = "Returns store registration details, RUC and operating hours.")
     public MerchantStoreEntity getStore(Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        return merchantService.getDefaultStore();
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        return merchantService.getStore(ownerEmail);
     }
 
     @PutMapping("/store")
-    @Operation(summary = "Update merchant store profile", description = "Updates store name, RUC, address, phone and schedule.")
+    @Operation(summary = "Update merchant store profile", description = "Creates or updates the caller’s store name, RUC, address, phone and schedule.")
     public MerchantStoreEntity updateStore(@Valid @RequestBody UpdateStoreResource resource, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        return merchantService.updateStore(resource.businessName(), resource.ruc(), resource.address(),
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        return merchantService.updateStore(ownerEmail, resource.businessName(), resource.ruc(), resource.address(),
                 resource.phone(), resource.scheduleWeek(), resource.scheduleSat(), resource.scheduleSun());
     }
 
     @GetMapping("/inventory")
     @Operation(summary = "List merchant inventory", description = "Returns all inventory items managed by the merchant store.")
     public List<MerchantInventoryEntity> listInventory(Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        return merchantService.listInventory();
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        return merchantService.listInventory(ownerEmail);
     }
 
     @PostMapping("/inventory")
     @Operation(summary = "Add product to merchant inventory", description = "Creates a new inventory SKU with price and stock status.")
     public ResponseEntity<MerchantInventoryEntity> addInventory(@Valid @RequestBody CreateInventoryResource resource, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        var saved = merchantService.addInventory(resource.productName(), resource.category(), resource.price(), resource.status());
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        var saved = merchantService.addInventory(ownerEmail, resource.productName(), resource.category(), resource.price(), resource.status());
         return ResponseEntity.created(URI.create("/api/v1/merchant/inventory/" + saved.getId())).body(saved);
     }
 
     @PatchMapping("/inventory/{itemId}")
     @Operation(summary = "Update inventory item price or availability", description = "Updates price and/or toggles AVAILABLE / OUT_OF_STOCK status.")
     public MerchantInventoryEntity updateInventory(@PathVariable long itemId, @RequestBody UpdateInventoryResource resource, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        return merchantService.updateInventory(itemId, resource.price(), resource.status());
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        return merchantService.updateInventory(ownerEmail, itemId, resource.price(), resource.status());
     }
 
     @GetMapping("/promotions")
     @Operation(summary = "List merchant promotions", description = "Returns active and historical promotional offers for the store.")
     public List<MerchantPromotionEntity> listPromotions(Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        return merchantService.listPromotions();
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        return merchantService.listPromotions(ownerEmail);
     }
 
     @PostMapping("/promotions")
     @Operation(summary = "Publish a new promotion", description = "Creates a time-bound promotional discount with automatic percentage calculation.")
     public ResponseEntity<MerchantPromotionEntity> createPromotion(@Valid @RequestBody CreatePromotionResource resource, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        var saved = merchantService.createPromotion(resource.productName(), resource.promoPrice(),
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        var saved = merchantService.createPromotion(ownerEmail, resource.productName(), resource.promoPrice(),
                 resource.originalPrice(), resource.startDate(), resource.endDate());
         return ResponseEntity.created(URI.create("/api/v1/merchant/promotions/" + saved.getId())).body(saved);
     }
@@ -118,8 +118,8 @@ public class MerchantController {
     @DeleteMapping("/promotions/{promotionId}")
     @Operation(summary = "Delete a promotion", description = "Removes a promotion from the merchant store.")
     public ResponseEntity<Void> deletePromotion(@PathVariable long promotionId, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
-        merchantService.deletePromotion(promotionId);
+        String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
+        merchantService.deletePromotion(ownerEmail, promotionId);
         return ResponseEntity.noContent().build();
     }
 }

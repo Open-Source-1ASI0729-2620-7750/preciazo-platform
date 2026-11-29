@@ -2,6 +2,7 @@ package com.preciazo.platform.iam.application.internal.eventhandlers;
 
 import com.preciazo.platform.iam.application.commandservices.RoleCommandService;
 import com.preciazo.platform.iam.application.commandservices.UserCommandService;
+import com.preciazo.platform.iam.application.internal.AccountAccessPolicy;
 import com.preciazo.platform.iam.domain.model.commands.SeedRolesCommand;
 import com.preciazo.platform.iam.domain.model.commands.SignUpCommand;
 import com.preciazo.platform.iam.domain.repositories.UserRepository;
@@ -17,22 +18,25 @@ public class ApplicationReadyEventHandler {
     private final RoleCommandService roleCommandService;
     private final UserCommandService userCommandService;
     private final UserRepository userRepository;
+    private final AccountAccessPolicy accessPolicy;
 
     public ApplicationReadyEventHandler(RoleCommandService roleCommandService,
                                         UserCommandService userCommandService,
-                                        UserRepository userRepository) {
+                                        UserRepository userRepository, AccountAccessPolicy accessPolicy) {
         this.roleCommandService = roleCommandService;
         this.userCommandService = userCommandService;
         this.userRepository = userRepository;
+        this.accessPolicy = accessPolicy;
     }
 
     @Order(1)
     @EventListener(ApplicationReadyEvent.class)
     public void on(ApplicationReadyEvent event) {
         roleCommandService.handle(new SeedRolesCommand());
-        seedUserIfAbsent("carlos.mendoza@preciazo.pe", "Carlos Mendoza", "Preciazo2026!", List.of("ROLE_BUYER"));
-        seedUserIfAbsent("alberto.ramos@preciazo.pe", "Alberto Ramos", "Preciazo2026!", List.of("ROLE_MERCHANT"));
-        seedUserIfAbsent("admin@preciazo.pe", "PeruTech Admin", "Preciazo2026!", List.of("ROLE_ADMIN", "ROLE_BUYER", "ROLE_MERCHANT"));
+        if (!accessPolicy.demoEnabled()) return;
+        seedUserIfAbsent(AccountAccessPolicy.DEMO_BUYER, "Carlos Mendoza", "Preciazo2026!", List.of("ROLE_BUYER"));
+        seedUserIfAbsent(AccountAccessPolicy.DEMO_MERCHANT, "Alberto Ramos", "Preciazo2026!", List.of("ROLE_MERCHANT"));
+        seedUserIfAbsent(AccountAccessPolicy.DEMO_ADMIN, "PeruTech Admin", "Preciazo2026!", List.of("ROLE_ADMIN", "ROLE_BUYER", "ROLE_MERCHANT"));
     }
 
     private void seedUserIfAbsent(String email, String fullName, String password, List<String> roles) {

@@ -5,6 +5,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 public final class UserDetailsImpl implements UserDetails {
@@ -23,9 +24,9 @@ public final class UserDetailsImpl implements UserDetails {
         this.authorities = authorities;
     }
 
-    public static UserDetailsImpl build(User user) {
-        var authorities = user.getRoles().stream()
-                .map(r -> new SimpleGrantedAuthority(r.getStringName()))
+    public static UserDetailsImpl build(User user, List<String> roles) {
+        var authorities = roles.stream()
+                .map(SimpleGrantedAuthority::new)
                 .toList();
         return new UserDetailsImpl(Objects.requireNonNull(user.getId()), user.getEmail(),
                 user.getFullName(), user.getPasswordHash(), authorities);

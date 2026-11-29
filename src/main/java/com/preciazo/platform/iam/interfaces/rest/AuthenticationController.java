@@ -1,6 +1,8 @@
 package com.preciazo.platform.iam.interfaces.rest;
 
 import com.preciazo.platform.iam.application.commandservices.UserCommandService;
+import com.preciazo.platform.iam.application.internal.AccountAccessPolicy;
+import com.preciazo.platform.iam.domain.model.valueobjects.Roles;
 import com.preciazo.platform.iam.domain.model.aggregates.User;
 import com.preciazo.platform.iam.domain.model.commands.SignInCommand;
 import com.preciazo.platform.iam.domain.model.commands.SignUpCommand;
@@ -20,6 +22,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 @RestController
@@ -40,8 +44,11 @@ public class AuthenticationController {
             @ApiResponse(responseCode = "409", description = "Email already registered")
     })
     public ResponseEntity<UserResource> signUp(@Valid @RequestBody SignUpResource resource) {
+        if (AccountAccessPolicy.reservedForDemo(resource.email())) {
+            throw new ApplicationErrorException(ApplicationError.conflict("user", "Email is reserved"));
+        }
         var result = userCommandService.handle(new SignUpCommand(
-                resource.email(), resource.fullName(), resource.password(), resource.roles()));
+                resource.email(), resource.fullName(), resource.password(), List.of(publicRole(resource.roles()))));
         if (result instanceof Result.Failure<User, ApplicationError> failure) {
             throw new ApplicationErrorException(failure.error());
         }
@@ -49,6 +56,20 @@ public class AuthenticationController {
         long id = Objects.requireNonNull(user.getId());
         return ResponseEntity.created(URI.create("/api/v1/users/" + id))
                 .body(new UserResource(id, user.getEmail(), user.getFullName(), user.getRoleNames(), user.getCreatedAt()));
+    }
+
+    private static String publicRole(List<String> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return Roles.ROLE_BUYER.name();
+        }
+        if (requested.size() == 1 && requested.getFirst() != null) {
+            String role = requested.getFirst().strip().toUpperCase(Locale.ROOT);
+            if (role.equals(Roles.ROLE_BUYER.name()) || role.equals(Roles.ROLE_MERCHANT.name())) {
+                return role;
+            }
+        }
+        throw new ApplicationErrorException(
+                ApplicationError.validationError("roles", "Choose exactly one buyer or merchant role"));
     }
 
     @PostMapping("/sign-in")
@@ -65,6 +86,6 @@ public class AuthenticationController {
         var auth = result.toOptional().orElseThrow();
         User u = auth.user();
         return ResponseEntity.ok(new AuthenticatedUserResource(
-                Objects.requireNonNull(u.getId()), u.getEmail(), u.getFullName(), u.getRoleNames(), auth.token()));
+                Objects.requireNonNull(u.getId()), u.getEmail(), u.getFullName(), auth.roles(), auth.token()));
     }
 }
