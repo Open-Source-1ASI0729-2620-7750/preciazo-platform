@@ -9,10 +9,10 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.preciazo</groupId>
-	<artifactId>web-services</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
-	<name>preciazo-web-services</name>
-	<description>Preciazo REST API</description>
+	<artifactId>preciazo-platform</artifactId>
+	<version>1.0.0</version>
+	<name>preciazo-platform</name>
+	<description>Preciazo RESTful API built with Java 27, Spring Boot 4, DDD, CQRS, JWT authentication and OSRM routing.</description>
 	<url>https://github.com/Open-Source-1ASI0729-2620-7750</url>
 	<properties>
 		<java.version>27</java.version>
