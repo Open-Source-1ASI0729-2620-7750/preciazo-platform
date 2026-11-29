@@ -8,7 +8,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import javax.crypto.SecretKey;
@@ -28,11 +27,7 @@ public class JwtTokenService implements TokenService {
 
     public JwtTokenService(
             @Value("${authorization.jwt.secret}") String secret,
-            @Value("${authorization.jwt.expiration.days:7}") int expirationDays,
-            Environment environment) {
-        if (secret.isBlank() && environment.matchesProfiles("cloud | prod")) {
-            throw new IllegalStateException("JWT_SECRET must be configured for cloud or prod");
-        }
+            @Value("${authorization.jwt.expiration.days:7}") int expirationDays) {
         this.signingKey = secret.isBlank()
                 ? Jwts.SIG.HS256.key().build()
                 : Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
