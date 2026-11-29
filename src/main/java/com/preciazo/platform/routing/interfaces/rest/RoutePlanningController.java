@@ -25,7 +25,9 @@ public class RoutePlanningController {
 
     public record OptimizeRouteRequest(
             @Schema(description = "Transport mode: walk, bus, or car", example = "bus") @Nullable String transportMode,
-            @Schema(description = "Optional store names to exclude from itinerary") @Nullable List<String> excludedStores
+            @Schema(description = "Optional store names to exclude from itinerary") @Nullable List<String> excludedStores,
+            @Schema(description = "Optional origin latitude (defaults to Miraflores, Lima)", example = "-12.1219") @Nullable Double originLatitude,
+            @Schema(description = "Optional origin longitude (defaults to Miraflores, Lima)", example = "-77.0297") @Nullable Double originLongitude
     ) { }
 
     public record RouteStopResource(
@@ -70,18 +72,51 @@ public class RoutePlanningController {
             }
         }
 
+        double originLat = (request != null && request.originLatitude() != null) ? request.originLatitude() : -12.1219;
+        double originLon = (request != null && request.originLongitude() != null) ? request.originLongitude() : -77.0297;
         List<OsrmRoutingClient.Coordinate> waypoints = new ArrayList<>();
-        waypoints.add(new OsrmRoutingClient.Coordinate(-12.1219, -77.0297)); // Miraflores origin
+        waypoints.add(new OsrmRoutingClient.Coordinate(originLat, originLon));
         for (var s : active) waypoints.add(new OsrmRoutingClient.Coordinate(s.latitude(), s.longitude()));
 
         var osrmResult = osrmClient.calculateRoute(mode, waypoints);
+        double haversineTotal = calculateHaversineTotalKm(waypoints);
         double totalDistance = osrmResult.map(OsrmRoutingClient.OsrmRouteSummary::distanceKm)
-                .orElseGet(() -> Math.round(active.stream().mapToDouble(RouteStopResource::distanceKm).sum() * 10.0) / 10.0);
+                .orElse(haversineTotal);
         int totalTime = osrmResult.map(OsrmRoutingClient.OsrmRouteSummary::durationMinutes)
-                .orElseGet(() -> active.stream().mapToInt(RouteStopResource::travelTimeMinutes).sum());
+                .orElseGet(() -> estimateMinutesFromDistance(haversineTotal, mode));
         BigDecimal totalSavings = active.stream().map(RouteStopResource::savings).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return new OptimizedRouteResource(mode, totalDistance, totalTime, totalSavings,
                 osrmResult.isPresent() ? "OSRM_OPENSTREETMAP" : "HAVERSINE_FALLBACK", active);
+    }
+
+    private static double calculateHaversineTotalKm(List<OsrmRoutingClient.Coordinate> waypoints) {
+        if (waypoints.size() < 2) return 0.0;
+        double sum = 0.0;
+        for (int i = 1; i < waypoints.size(); i++) {
+            sum += haversineKm(waypoints.get(i - 1), waypoints.get(i));
+        }
+        return Math.round(sum * 10.0) / 10.0;
+    }
+
+    private static double haversineKm(OsrmRoutingClient.Coordinate a, OsrmRoutingClient.Coordinate b) {
+        final double earthRadiusKm = 6371.0;
+        double dLat = Math.toRadians(b.latitude() - a.latitude());
+        double dLon = Math.toRadians(b.longitude() - a.longitude());
+        double lat1 = Math.toRadians(a.latitude());
+        double lat2 = Math.toRadians(b.latitude());
+        double h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2.0 * earthRadiusKm * Math.asin(Math.min(1.0, Math.sqrt(h)));
+    }
+
+    private static int estimateMinutesFromDistance(double distanceKm, String mode) {
+        if (distanceKm <= 0.0) return 0;
+        double speedKmH = switch (mode) {
+            case "walk" -> 5.0;
+            case "car" -> 30.0;
+            default -> 18.0;
+        };
+        return Math.max(1, (int) Math.round((distanceKm / speedKmH) * 60.0));
     }
 }

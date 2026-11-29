@@ -50,7 +50,7 @@ public class MerchantController {
     ) { }
 
     public record UpdateInventoryResource(
-            @Schema(example = "7.20") @Nullable BigDecimal price,
+            @Schema(example = "7.20") @Nullable @DecimalMin("0.01") BigDecimal price,
             @Schema(example = "OUT_OF_STOCK") @Nullable String status
     ) { }
 
@@ -94,7 +94,7 @@ public class MerchantController {
 
     @PatchMapping("/inventory/{itemId}")
     @Operation(summary = "Update inventory item price or availability", description = "Updates price and/or toggles AVAILABLE / OUT_OF_STOCK status.")
-    public MerchantInventoryEntity updateInventory(@PathVariable long itemId, @RequestBody UpdateInventoryResource resource, Principal principal) {
+    public MerchantInventoryEntity updateInventory(@PathVariable long itemId, @Valid @RequestBody UpdateInventoryResource resource, Principal principal) {
         String ownerEmail = MerchantPrincipal.requireOwnerEmail(principal);
         return merchantService.updateInventory(ownerEmail, itemId, resource.price(), resource.status());
     }
