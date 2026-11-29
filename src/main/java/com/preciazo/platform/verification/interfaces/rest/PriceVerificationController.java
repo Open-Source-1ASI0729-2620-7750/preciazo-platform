@@ -1,5 +1,6 @@
 package com.preciazo.platform.verification.interfaces.rest;
 
+import com.preciazo.platform.iam.domain.model.valueobjects.Roles;
 import com.preciazo.platform.shared.interfaces.rest.security.AuthenticatedPrincipal;
 import com.preciazo.platform.verification.application.internal.PriceVerificationService;
 import com.preciazo.platform.verification.infrastructure.persistence.jpa.entities.PriceVerificationEntity;
@@ -45,7 +46,7 @@ public class PriceVerificationController {
     @PostMapping
     @Operation(summary = "Submit a new shelf price report", description = "Allows an authenticated buyer to report an observed shelf price.")
     public ResponseEntity<PriceVerificationEntity> createReport(@Valid @RequestBody CreateVerificationResource resource, Principal principal) {
-        long userId = AuthenticatedPrincipal.requireUserId(principal);
+        long userId = AuthenticatedPrincipal.requireAnyRole(principal, Roles.ROLE_BUYER.name());
         var saved = service.createReport(userId, resource.storeName(), resource.productName(),
                 resource.publishedPrice(), resource.reportedPrice());
         return ResponseEntity.created(URI.create("/api/v1/verifications/" + saved.getId())).body(saved);
@@ -54,14 +55,14 @@ public class PriceVerificationController {
     @PostMapping("/{reportId}/confirm")
     @Operation(summary = "Confirm a price report", description = "Confirms that the reported shelf price matches the store price.")
     public PriceVerificationEntity confirm(@PathVariable long reportId, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
+        AuthenticatedPrincipal.requireAnyRole(principal, Roles.ROLE_BUYER.name());
         return service.vote(reportId, true);
     }
 
     @PostMapping("/{reportId}/reject")
     @Operation(summary = "Reject a price report", description = "Marks a reported price as not matching the observed store price.")
     public PriceVerificationEntity reject(@PathVariable long reportId, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
+        AuthenticatedPrincipal.requireAnyRole(principal, Roles.ROLE_BUYER.name());
         return service.vote(reportId, false);
     }
 }

@@ -1,6 +1,7 @@
 package com.preciazo.platform.routing.interfaces.rest;
 
 import com.preciazo.platform.routing.infrastructure.external.OsrmRoutingClient;
+import com.preciazo.platform.iam.domain.model.valueobjects.Roles;
 import com.preciazo.platform.shared.interfaces.rest.security.AuthenticatedPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -42,7 +43,7 @@ public class RoutePlanningController {
     @Operation(summary = "Generate optimized shopping route",
             description = "Calculates an ordered multi-store itinerary for Lima Metropolitana using OSRM external routing API with Haversine fallback.")
     public OptimizedRouteResource optimizeRoute(@RequestBody(required = false) OptimizeRouteRequest request, Principal principal) {
-        AuthenticatedPrincipal.requireUserId(principal);
+        AuthenticatedPrincipal.requireAnyRole(principal, Roles.ROLE_BUYER.name());
         String mode = (request != null && request.transportMode() != null && !request.transportMode().isBlank())
                 ? request.transportMode().strip().toLowerCase(Locale.ROOT) : "bus";
         Set<String> excluded = (request == null || request.excludedStores() == null) ? Set.of()

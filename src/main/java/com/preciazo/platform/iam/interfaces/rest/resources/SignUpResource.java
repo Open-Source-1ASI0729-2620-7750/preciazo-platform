@@ -13,6 +13,6 @@ public record SignUpResource(
         @NotBlank @Size(max = 160) String fullName,
         @Schema(description = "Account password (min 6 characters)", example = "Preciazo2026!")
         @NotBlank @Size(min = 6, max = 100) String password,
-        @Schema(description = "Assigned roles (defaults to ROLE_BUYER)", example = "[\"ROLE_BUYER\"]")
+        @Schema(description = "One public role: ROLE_BUYER or ROLE_MERCHANT. Defaults to ROLE_BUYER.", example = "[\"ROLE_BUYER\"]")
         List<String> roles
 ) { }

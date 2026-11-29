@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.preciazo</groupId>
 	<artifactId>preciazo-platform</artifactId>
-	<version>1.0.0</version>
+	<version>2.0.0</version>
 	<name>preciazo-platform</name>
 	<description>Preciazo RESTful API built with Java 27, Spring Boot 4, DDD, CQRS, JWT authentication and OSRM routing.</description>
 	<url>https://github.com/Open-Source-1ASI0729-2620-7750</url>

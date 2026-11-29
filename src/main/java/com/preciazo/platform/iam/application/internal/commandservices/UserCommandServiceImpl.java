@@ -1,6 +1,7 @@
 package com.preciazo.platform.iam.application.internal.commandservices;
 
 import com.preciazo.platform.iam.application.commandservices.UserCommandService;
+import com.preciazo.platform.iam.application.internal.AccountAccessPolicy;
 import com.preciazo.platform.iam.application.internal.outboundservices.hashing.HashingService;
 import com.preciazo.platform.iam.application.internal.outboundservices.tokens.TokenService;
 import com.preciazo.platform.iam.domain.model.aggregates.User;
@@ -23,13 +24,16 @@ public class UserCommandServiceImpl implements UserCommandService {
     private final RoleRepository roleRepository;
     private final HashingService hashingService;
     private final TokenService tokenService;
+    private final AccountAccessPolicy accessPolicy;
 
     public UserCommandServiceImpl(UserRepository users, RoleRepository roleRepository,
-                                  HashingService hashingService, TokenService tokenService) {
+                                  HashingService hashingService, TokenService tokenService,
+                                  AccountAccessPolicy accessPolicy) {
         this.users = users;
         this.roleRepository = roleRepository;
         this.hashingService = hashingService;
         this.tokenService = tokenService;
+        this.accessPolicy = accessPolicy;
     }
 
     @Override @Transactional
@@ -72,11 +76,16 @@ public class UserCommandServiceImpl implements UserCommandService {
         }
         String normalizedEmail = command.email().strip().toLowerCase(Locale.ROOT);
         var userOpt = users.findByEmail(normalizedEmail);
-        if (userOpt.isEmpty() || !hashingService.matches(command.password(), userOpt.get().getPasswordHash())) {
+        if (userOpt.isEmpty() || !accessPolicy.accountEnabled(normalizedEmail)
+                || !hashingService.matches(command.password(), userOpt.get().getPasswordHash())) {
             return Result.failure(new ApplicationError("INVALID_CREDENTIALS", "Invalid email or password"));
         }
         User user = userOpt.get();
-        String token = tokenService.generateToken(Objects.requireNonNull(user.getId()), user.getEmail(), user.getRoleNames());
-        return Result.success(new AuthenticatedUser(user, token));
+        List<String> roles = accessPolicy.effectiveRoles(user);
+        if (roles.isEmpty()) {
+            return Result.failure(new ApplicationError("INVALID_CREDENTIALS", "Invalid email or password"));
+        }
+        String token = tokenService.generateToken(Objects.requireNonNull(user.getId()), user.getEmail(), roles);
+        return Result.success(new AuthenticatedUser(user, roles, token));
     }
 }
